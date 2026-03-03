@@ -14,6 +14,7 @@ export default function Home() {
   const [audience, setAudience] = useState("coaches");
   const [hooks, setHooks] = useState<Hook[]>([]);
   const [loading, setLoading] = useState(false);
+  const [generationSource, setGenerationSource] = useState<string>("template-fallback");
   const [email, setEmail] = useState("");
   const [saved, setSaved] = useState(false);
 
@@ -27,6 +28,7 @@ export default function Home() {
     });
     const data = await res.json();
     setHooks(data.hooks || []);
+    setGenerationSource(data.source || "template-fallback");
     setLoading(false);
   }
 
@@ -83,6 +85,9 @@ export default function Home() {
             </form>
 
             <div className="mt-6 grid gap-4">
+              {hooks.length > 0 && (
+                <p className="text-xs text-slate-400">Generation mode: {generationSource === "nvidia-nim" ? "NVIDIA NIM AI" : "Template fallback"}</p>
+              )}
               {hooks.map((item, i) => (
                 <article key={i} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
                   <div className="mb-2 flex items-center justify-between">

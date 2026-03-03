@@ -12,16 +12,25 @@ Why this monetizes fast:
 
 ## MVP Features
 - Next.js + TypeScript app with clean dark UI
-- Free instant tool (no external API keys):
+- Free instant tool:
   - Input topic + audience
   - Generates 4 hooks with score, reason, CTA
+  - Uses **NVIDIA NIM (LLM)** when `NVIDIA_API_KEY` is present
+  - Falls back to local template engine when key is missing/error
 - Pricing section with clear CTA
-- Waitlist lead capture (`/api/lead`) storing leads in `data/leads.json`
+- Waitlist lead capture (`/api/lead`) storing leads in `data/leads.json` locally
+  - On read-only runtimes (like Vercel), API degrades gracefully without 500s
 
 ## Run Locally
 ```bash
 npm install
 npm run dev
+```
+
+Optional env for AI mode:
+```bash
+NVIDIA_API_KEY=your_key_here
+NVIDIA_MODEL=meta/llama-3.1-8b-instruct
 ```
 
 ## Monetization Strategy

@@ -1,5 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { generateHooks } from "@/lib/hookEngine";
+import { generateHooksWithNvidia } from "@/lib/aiHookEngine";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -10,7 +11,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Topic and audience are required." }, { status: 400 });
   }
 
-  const hooks = generateHooks(topic, audience);
-  return NextResponse.json({ hooks });
+  const aiHooks = await generateHooksWithNvidia(topic, audience);
+  const hooks = aiHooks ?? generateHooks(topic, audience);
+
+  return NextResponse.json({
+    hooks,
+    source: aiHooks ? "nvidia-nim" : "template-fallback",
+  });
 }
 
