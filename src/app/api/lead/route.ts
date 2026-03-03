@@ -33,9 +33,15 @@ export async function POST(req: NextRequest) {
 
   if (!leads.find((l) => l.email === email)) {
     leads.push({ email, niche, createdAt: new Date().toISOString() });
-    await fs.writeFile(filePath, JSON.stringify(leads, null, 2), "utf-8");
+    try {
+      await fs.writeFile(filePath, JSON.stringify(leads, null, 2), "utf-8");
+    } catch {
+      // Vercel production filesystem is read-only for runtime writes.
+      // Don't fail user signup UX if persistence backend is not configured yet.
+      return NextResponse.json({ ok: true, persisted: false });
+    }
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, persisted: true });
 }
 
