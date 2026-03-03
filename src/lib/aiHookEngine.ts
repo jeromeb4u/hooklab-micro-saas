@@ -2,6 +2,31 @@ import type { HookResult } from "./hookEngine";
 
 const NVIDIA_BASE = "https://integrate.api.nvidia.com/v1/chat/completions";
 const DEFAULT_MODEL = "meta/llama-3.1-8b-instruct";
+const DEFAULT_RPM = 20;
+
+const requestTimestamps: number[] = [];
+
+function now() {
+  return Date.now();
+}
+
+function withinLastMinute(ts: number) {
+  return now() - ts < 60_000;
+}
+
+function consumeBudget(rpm: number): boolean {
+  while (requestTimestamps.length > 0 && !withinLastMinute(requestTimestamps[0])) {
+    requestTimestamps.shift();
+  }
+
+  if (requestTimestamps.length >= rpm) return false;
+  requestTimestamps.push(now());
+  return true;
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function extractJson(text: string): string | null {
   const trimmed = text.trim();
@@ -43,6 +68,11 @@ export async function generateHooksWithNvidia(
   if (!apiKey) return null;
 
   const model = process.env.NVIDIA_MODEL || DEFAULT_MODEL;
+  const rpm = Number(process.env.NVIDIA_RPM_LIMIT || DEFAULT_RPM);
+
+  if (!consumeBudget(Number.isFinite(rpm) && rpm > 0 ? rpm : DEFAULT_RPM)) {
+    return null;
+  }
 
   const prompt = `You are a viral short-form content hook generator.
 Generate exactly 4 hooks for this niche and audience.
@@ -64,44 +94,66 @@ Rules:
 - Avoid repetitive phrasing across 4 hooks.
 - CTA should drive comment/save/DM action.`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const payload = {
+    model,
+    temperature: 0.8,
+    top_p: 0.9,
+    max_tokens: 500,
+    messages: [
+      { role: "system", content: "You generate high-converting social media hooks." },
+      { role: "user", content: prompt },
+    ],
+  };
 
-  try {
-    const res = await fetch(NVIDIA_BASE, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.8,
-        top_p: 0.9,
-        max_tokens: 500,
-        messages: [
-          { role: "system", content: "You generate high-converting social media hooks." },
-          { role: "user", content: prompt },
-        ],
-      }),
-      signal: controller.signal,
-    });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
+    try {
+      const res = await fetch(NVIDIA_BASE, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
 
-    const text = data.choices?.[0]?.message?.content ?? "";
-    const jsonText = extractJson(text);
-    if (!jsonText) return null;
+      if (!res.ok) {
+        if (res.status === 429 || res.status >= 500) {
+          const retryAfterRaw = res.headers.get("retry-after");
+          const retryAfterMs = retryAfterRaw ? Number(retryAfterRaw) * 1000 : 0;
+          const backoffMs = Math.max(retryAfterMs, 500 * (attempt + 1));
+          if (attempt < 2) {
+            await sleep(backoffMs);
+            continue;
+          }
+        }
+        return null;
+      }
 
-    const parsed = JSON.parse(jsonText);
-    const hooks = sanitizeHooks(parsed);
-    return hooks.length === 4 ? hooks : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+
+      const text = data.choices?.[0]?.message?.content ?? "";
+      const jsonText = extractJson(text);
+      if (!jsonText) return null;
+
+      const parsed = JSON.parse(jsonText);
+      const hooks = sanitizeHooks(parsed);
+      return hooks.length === 4 ? hooks : null;
+    } catch {
+      if (attempt < 2) {
+        await sleep(500 * (attempt + 1));
+        continue;
+      }
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
+
+  return null;
 }

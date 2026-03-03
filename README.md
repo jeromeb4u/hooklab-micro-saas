@@ -31,7 +31,14 @@ Optional env for AI mode:
 ```bash
 NVIDIA_API_KEY=your_key_here
 NVIDIA_MODEL=meta/llama-3.1-8b-instruct
+NVIDIA_RPM_LIMIT=20
 ```
+
+Rate-limit handling implemented:
+- Local request budget (default 20 req/min, configurable)
+- Retry with backoff on `429` / `5xx`
+- Honors `retry-after` header when present
+- Automatic fallback to template engine if AI path is throttled/unavailable
 
 ## Monetization Strategy
 1. **Freemium front door**
