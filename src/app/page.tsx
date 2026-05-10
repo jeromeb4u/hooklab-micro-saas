@@ -119,6 +119,19 @@ export default function Home() {
             </div>
 
             <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+              <h3 className="font-semibold">Support this tool</h3>
+              <p className="mt-2 text-sm text-slate-300">If HookLab saves you time, chip in to keep it free.</p>
+              <a
+                href="https://ko-fi.com/jerome"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 block w-full rounded-lg bg-red-500 px-4 py-2 text-center font-semibold text-white hover:bg-red-400"
+              >
+                Buy Me a Coffee
+              </a>
+            </div>
+
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
               <h3 className="font-semibold">Join the waitlist</h3>
               <p className="mt-2 text-sm text-slate-300">Get new hook packs and launch discount.</p>
               <form onSubmit={saveLead} className="mt-4 space-y-3">
